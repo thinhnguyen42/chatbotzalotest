@@ -14,7 +14,7 @@ export interface UserSession {
     address?: string;
     pendingGateAction?: {
         step: "CHOOSE_DOOR" | "CHOOSE_DIRECTION";
-        doorType?: "CUA_TO" | "CUA_NHO" | "GARA" | "ROOM";
+        doorType?: "CUA_TO" | "CUA_NHO" | "GARA" | "CUA_SANH" | "ROOM";
     };
     history: Message[];
     updatedAt: number;

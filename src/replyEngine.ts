@@ -11,7 +11,7 @@ import { handleCsvTenantClaim } from "./user/tenantCsvService";
 import { handleAdminRemoveTag } from "./user/adminTagService";
 import { LARK_INCIDENT_FORM_URL, LARK_INCIDENT_SHORT_URL } from "./lark/larkClient";
 import { requestPasscode } from "./ttlock/ttlockClient";
-import { getActivePasscode, saveActivePasscode } from "./ttlock/lockRegistry";
+import { getActivePasscode, getPasscodeQuotaStatus, MAX_PER_DAY, saveActivePasscode } from "./ttlock/lockRegistry";
 import { findBillByRoom, sendBillToUser } from "./billing/billService";
 
 interface SpecialRule {
@@ -138,6 +138,10 @@ export async function generateReplyWithButtons(userText: string, userId: string 
             } else if (/^(\[?4\]?|bon|bốn|tu|tư|chon 4|chọn 4|phong|cua phong|cửa phòng|phòng)$/i.test(normTrimmed) || /^(\[?4\]?|cửa phòng|phòng)$/i.test(trimmed)) {
                 intentResult.intent = "GATE_ACCESS";
                 intentResult.doorType = "ROOM";
+                intentResult.direction = "IN";
+            } else if (/^(\[?5\]?|nam|năm|chon 5|chọn 5|cua sanh|cửa sảnh|sanh|sảnh)$/i.test(normTrimmed) || /^(\[?5\]?|cửa sảnh|sảnh)$/i.test(trimmed)) {
+                intentResult.intent = "GATE_ACCESS";
+                intentResult.doorType = "CUA_SANH";
                 intentResult.direction = "IN";
             }
         } else if (session.pendingGateAction.step === "CHOOSE_DIRECTION") {
@@ -306,9 +310,9 @@ export async function generateReplyWithButtons(userText: string, userId: string 
             const tenantName = userRoleCtx.tenantName ? ` ${userRoleCtx.tenantName}` : "";
             const doorType = intentResult.doorType || "UNSPECIFIED";
             const direction = intentResult.direction || "UNSPECIFIED";
-            const isRoomDoor = doorType === "ROOM";
+            const isSingleLockDoor = doorType === "ROOM" || doorType === "CUA_SANH";
 
-            // BƯỚC 1: Người dùng yêu cầu pass chung chung -> Hiện 4 nút chọn cửa
+            // BƯỚC 1: Người dùng yêu cầu pass chung chung -> Hiện 5 nút chọn cửa
             if (doorType === "UNSPECIFIED") {
                 session.pendingGateAction = { step: "CHOOSE_DOOR" };
                 reply = `Dạ chào bạn${tenantName}! Quản gia AI có thể tạo mã PIN mở cửa tự động cho bạn ngay.\n\nBạn muốn lấy mã mở cửa cho khu vực nào ạ? Vui lòng bấm chọn bên dưới nhé:`;
@@ -317,11 +321,12 @@ export async function generateReplyWithButtons(userText: string, userId: string 
                     { title: "🚶 Cửa nhỏ", payload: "Cửa nhỏ" },
                     { title: "🚗 Cửa gara", payload: "Cửa gara" },
                     { title: "🏠 Cửa phòng", payload: "Cửa phòng" },
+                    { title: "🏢 Cửa sảnh", payload: "Cửa sảnh" },
                 ];
             }
             // BƯỚC 2: Đối với Cửa to / Cửa nhỏ / Gara -> Nếu CHƯA chọn chiều -> Hỏi chiều Ra/Vào
-            // (Cửa phòng là khóa phòng riêng, không phân biệt chiều -> bỏ qua bước này để cấp mã ngay)
-            else if (!isRoomDoor && direction === "UNSPECIFIED") {
+            // (Cửa phòng và Cửa sảnh chỉ có 1 khóa, không phân biệt chiều -> bỏ qua bước này để cấp mã ngay)
+            else if (!isSingleLockDoor && direction === "UNSPECIFIED") {
                 session.pendingGateAction = { step: "CHOOSE_DIRECTION", doorType };
                 if (doorType === "CUA_TO") {
                     reply = `🚪 Bạn muốn lấy mã PIN Cửa to (Cổng lớn) cho chiều nào ạ?\n\nVui lòng bấm chọn một trong các nút bên dưới:`;
@@ -362,6 +367,9 @@ export async function generateReplyWithButtons(userText: string, userId: string 
                 } else if (doorType === "GARA") {
                     targetLockCode = direction === "OUT" ? "GARA_OUT" : "GARA_IN";
                     doorLabel = `Cửa Gara (${direction === "OUT" ? "Chiều ra" : "Chiều vào"})`;
+                } else if (doorType === "CUA_SANH") {
+                    targetLockCode = "CUA_SANH";
+                    doorLabel = "Cửa sảnh";
                 } else {
                     targetLockCode = tagCode || "38PBV-601";
                     doorLabel = `Cửa phòng riêng (Phòng ${roomNum})`;
@@ -396,6 +404,12 @@ export async function generateReplyWithButtons(userText: string, userId: string 
                 }
 
                 if (result.success && result.passcode) {
+                    const isAdmin = userRoleCtx.role === "ADMIN";
+                    const quota = getPasscodeQuotaStatus(userId, isAdmin);
+                    const quotaLine = quota.isUnlimited
+                        ? `📊 Số lượt tạo mã còn lại hôm nay: Không giới hạn (Admin/Whitelist).`
+                        : `📊 Số lượt tạo mã mới còn lại trong ngày hôm nay: ${quota.remaining}/${quota.maxPerDay} lần.`;
+
                     const header = isReused
                         ? `🔑 Mã mở ${doorLabel} đang dùng của bạn:`
                         : `🔑 Quản gia AI gửi bạn mã mở ${doorLabel}:`;
@@ -406,7 +420,9 @@ export async function generateReplyWithButtons(userText: string, userId: string 
                         `📌 Hướng dẫn mở khóa:\n` +
                         `• Nhập dãy số ${result.passcode} rồi bấm phím # ở cuối (${result.passcode}#) để hoàn thành mở khóa.\n` +
                         `• Nếu lỡ bấm sai số, bấm phím * để xóa và nhập lại.\n` +
-                        `• Sau khi qua cửa, bạn nhớ khép cửa cẩn thận và không chia sẻ mã cho người lạ nhé!`;
+                        `• Sau khi qua cửa, bạn nhớ khép cửa cẩn thận và không chia sẻ mã cho người lạ nhé!\n\n` +
+                        `⚠️ Lưu ý: Tính năng sinh passcode tự động chỉ dành cho trường hợp khẩn cấp (quên/mất thẻ từ, người thân đến đột xuất...).\n` +
+                        `${quotaLine}`;
 
                     if (!isReused) {
                         const expireStr = `${result.validMinutes ?? 30} phút`;
@@ -420,7 +436,7 @@ export async function generateReplyWithButtons(userText: string, userId: string 
                     ];
                 } else if (result.error?.startsWith("rate_limited:")) {
                     const timeLeft = result.error.split(":")[1] || "vài giờ";
-                    reply = `Dạ, bạn đã đạt giới hạn yêu cầu tạo mã mở cửa hôm nay.\nVui lòng thử lại sau ${timeLeft} hoặc liên hệ trực tiếp Ban Quản lý để được hỗ trợ mở cửa ngay nhé:\n📞 Hotline: ${ADMIN_PHONE_NUMBER}`;
+                    reply = `Dạ, bạn đã đạt giới hạn yêu cầu tạo mã mở cửa hôm nay (tối đa ${MAX_PER_DAY} lần/ngày).\nVui lòng thử lại sau ${timeLeft} hoặc liên hệ trực tiếp Ban Quản lý để được hỗ trợ mở cửa ngay nhé:\n📞 Hotline: ${ADMIN_PHONE_NUMBER}`;
                     customButtons = [
                         { title: "📞 Gọi Ban Quản lý", payload: "Liên hệ" },
                     ];

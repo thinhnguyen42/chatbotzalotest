@@ -1,5 +1,5 @@
 // Rate-limit: tối đa MAX_PER_DAY lần/ngày mỗi user (trong cửa sổ 24 giờ)
-const MAX_PER_DAY = Number(process.env.PASSCODE_MAX_PER_DAY) || 10;
+export const MAX_PER_DAY = Number(process.env.PASSCODE_MAX_PER_DAY) || 5;
 const WINDOW_MS = 24 * 60 * 60 * 1000; // 24 giờ (1 ngày)
 const requestLog = new Map<string, number[]>();
 
@@ -46,10 +46,48 @@ const RATE_LIMIT_WHITELIST = new Set<string>([
     ...(process.env.ZALO_ADMIN_USER_ID ? [process.env.ZALO_ADMIN_USER_ID.trim()] : []),
 ]);
 
-export function checkRateLimit(userId: string): { allowed: boolean; remainingHours?: number; remainingMinutes?: number } {
+export interface RateLimitResult {
+    allowed: boolean;
+    remainingHours?: number;
+    remainingMinutes?: number;
+    remainingCalls?: number;
+    maxPerDay?: number;
+}
+
+export interface PasscodeQuotaStatus {
+    maxPerDay: number;
+    used: number;
+    remaining: number;
+    isUnlimited: boolean;
+}
+
+export function getPasscodeQuotaStatus(userId: string, isAdmin: boolean = false): PasscodeQuotaStatus {
+    if (isAdmin || RATE_LIMIT_WHITELIST.has(userId)) {
+        return {
+            maxPerDay: MAX_PER_DAY,
+            used: 0,
+            remaining: MAX_PER_DAY,
+            isUnlimited: true,
+        };
+    }
+
+    const now = Date.now();
+    const windowStart = now - WINDOW_MS;
+    const history = (requestLog.get(userId) || []).filter((ts) => ts > windowStart);
+    const used = history.length;
+
+    return {
+        maxPerDay: MAX_PER_DAY,
+        used,
+        remaining: Math.max(0, MAX_PER_DAY - used),
+        isUnlimited: false,
+    };
+}
+
+export function checkRateLimit(userId: string): RateLimitResult {
     // Miễn trừ hoàn toàn cho các ID trong Whitelist
     if (RATE_LIMIT_WHITELIST.has(userId)) {
-        return { allowed: true };
+        return { allowed: true, maxPerDay: MAX_PER_DAY };
     }
 
     const now = Date.now();
@@ -62,16 +100,33 @@ export function checkRateLimit(userId: string): { allowed: boolean; remainingHou
         const totalMinutesLeft = Math.ceil((resetAt - now) / (60 * 1000));
         const remainingHours = Math.floor(totalMinutesLeft / 60);
         const remainingMinutes = totalMinutesLeft % 60;
-        return { 
-            allowed: false, 
-            remainingHours, 
-            remainingMinutes 
+        return {
+            allowed: false,
+            remainingHours,
+            remainingMinutes,
+            remainingCalls: 0,
+            maxPerDay: MAX_PER_DAY,
         };
     }
 
     history.push(now);
     requestLog.set(userId, history);
-    return { allowed: true };
+    return {
+        allowed: true,
+        remainingCalls: Math.max(0, MAX_PER_DAY - history.length),
+        maxPerDay: MAX_PER_DAY,
+    };
+}
+
+/**
+ * Hoàn lại 1 lượt quota gần nhất nếu quá trình gọi TTLock API tạo mã mới bị lỗi.
+ */
+export function refundRateLimit(userId: string): void {
+    if (RATE_LIMIT_WHITELIST.has(userId)) return;
+    const history = requestLog.get(userId);
+    if (!history || history.length === 0) return;
+    history.pop();
+    requestLog.set(userId, history);
 }
 
 // Bảng ánh xạ mã định danh phòng / cổng sang Lock ID của TTLock

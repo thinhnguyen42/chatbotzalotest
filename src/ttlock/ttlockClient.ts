@@ -3,13 +3,15 @@ import https from "https";
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
-import { checkRateLimit, getLockIdForTag } from "./lockRegistry";
+import { checkRateLimit, getLockIdForTag, RateLimitResult, refundRateLimit } from "./lockRegistry";
 
 export interface PasscodeResult {
     success: boolean;
     passcode?: string;
     validMinutes?: number;
     expiresAt?: number;
+    remainingCalls?: number;
+    maxPerDay?: number;
     error?: string;
 }
 
@@ -157,13 +159,19 @@ export async function requestPasscode(
     skipRateLimitCheck: boolean = false
 ): Promise<PasscodeResult> {
     // 1. Kiểm tra rate-limit nếu không được miễn trừ
+    let rateCheck: RateLimitResult | undefined;
     if (!skipRateLimitCheck) {
-        const rateCheck = checkRateLimit(userId);
+        rateCheck = checkRateLimit(userId);
         if (!rateCheck.allowed) {
             const h = rateCheck.remainingHours ?? 0;
             const m = rateCheck.remainingMinutes ?? 0;
             const timeStr = h > 0 ? `${h} giờ ${m} phút` : `${m} phút`;
-            return { success: false, error: `rate_limited:${timeStr}` };
+            return {
+                success: false,
+                error: `rate_limited:${timeStr}`,
+                remainingCalls: 0,
+                maxPerDay: rateCheck.maxPerDay,
+            };
         }
     }
 
@@ -172,7 +180,16 @@ export async function requestPasscode(
     // 2. CHIẾN LƯỢC TỐI ƯU TỐC ĐỘ (SPEED-FIRST):
     // Gọi trực tiếp TTLock Cloud API qua kết nối Keep-Alive (chỉ mất ~350ms, không phụ thuộc service trung gian)
     try {
-        return await createPasscodeDirect(tagCode, DEFAULT_VALID_MINS, passcodeName);
+        const directRes = await createPasscodeDirect(tagCode, DEFAULT_VALID_MINS, passcodeName);
+        if (directRes.success) {
+            return {
+                ...directRes,
+                remainingCalls: rateCheck?.remainingCalls,
+                maxPerDay: rateCheck?.maxPerDay,
+            };
+        }
+        if (!skipRateLimitCheck) refundRateLimit(userId);
+        return directRes;
     } catch (directErr: any) {
         console.warn(`[ttlockClient] Gọi trực tiếp Cloud thất bại (${directErr.message}), thử fallback sang FastAPI local...`);
     }
@@ -203,12 +220,15 @@ export async function requestPasscode(
                 passcode: String(data.passcode),
                 validMinutes: data.valid_minutes ?? DEFAULT_VALID_MINS,
                 expiresAt: data.expires_at,
+                remainingCalls: rateCheck?.remainingCalls,
+                maxPerDay: rateCheck?.maxPerDay,
             };
         }
     } catch (fallbackErr: any) {
         console.error(`[ttlockClient] Cả Cloud API và Fallback Local đều thất bại:`, fallbackErr.message);
     }
 
+    if (!skipRateLimitCheck) refundRateLimit(userId);
     return { success: false, error: "service_unavailable" };
 }
 

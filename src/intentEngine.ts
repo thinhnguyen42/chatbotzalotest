@@ -7,7 +7,7 @@ export interface QuickReplyButton {
     payload: string;
 }
 
-export type GateDoorType = "CUA_TO" | "CUA_NHO" | "GARA" | "ROOM" | "UNSPECIFIED";
+export type GateDoorType = "CUA_TO" | "CUA_NHO" | "GARA" | "CUA_SANH" | "ROOM" | "UNSPECIFIED";
 export type GateDirection = "IN" | "OUT" | "UNSPECIFIED";
 export type GateAccessTarget = "ROOM" | "GATE" | "SHIPPER";
 
@@ -125,10 +125,10 @@ export function extractIntentAndEntities(text: string, currentRoom?: string): In
         };
     }
 
-    // 6.5. Phân loại Yêu cầu mở cổng / mở phòng / Shipper / Gara / Mật khẩu / Mã PIN (GATE_ACCESS)
+    // 6.5. Phân loại Yêu cầu mở cổng / mở phòng / Shipper / Gara / Cửa sảnh / Mật khẩu / Mã PIN (GATE_ACCESS)
     const isGateAccess =
-        /\b(mo cong|mo cua|mo phong|quen the|quen the tu|vao nha|vao phong|lay passcode|lay ma cua|ma mo cua|passcode|password|mat khau|mat ma|ma pin|xin pass|cho pass|xin ma pin|cho ma pin|lay ma pin|xin mk|cho mk|lay mk|lay pass|xin mat khau|cho mat khau|cho tui mat khau|cho em mat khau|password cong|mat khau cong|mat ma cong|cho nguoi than|nguoi nha vao|muon vao|ban vao choi|shipper|ship hang|giao hang|ship do|nhan hang|don hang|vao gara|mo gara|quen pass|cua to|cua nho|cua gara|cua phong|cua lab|phong lab|chieu vao|chieu ra|chon cua khac|cua khac|doi cua|chon cua|mo cua khac|mo them cua)\b/i.test(normText)
-        || /\b(mở cổng|mở cửa|mở phòng|quên thẻ|quên thẻ từ|vào nhà|vào phòng|lấy passcode|lấy mã cửa|mã mở cửa|passcode|password|mật khẩu|mật mã|mã pin|xin pass|cho pass|xin mã pin|cho mã pin|lấy mã pin|xin mk|cho mk|lấy mk|lấy pass|xin mật khẩu|cho mật khẩu|cho tui mật khẩu|cho em mật khẩu|cho người thân|người nhà vào|muốn vào|bạn vào chơi|shipper|ship hàng|giao hàng|ship đồ|nhận hàng|đơn hàng|vào gara|mở gara|quên pass|cửa to|cửa nhỏ|cửa gara|cửa phòng|cửa lab|phòng lab|chiều vào|chiều ra|chọn cửa khác|cửa khác|đổi cửa|chọn cửa|mở cửa khác|mở thêm cửa)\b/i.test(text);
+        /\b(mo cong|mo cua|mo phong|quen the|quen the tu|vao nha|vao phong|lay passcode|lay ma cua|ma mo cua|passcode|password|mat khau|mat ma|ma pin|xin pass|cho pass|xin ma pin|cho ma pin|lay ma pin|xin mk|cho mk|lay mk|lay pass|xin mat khau|cho mat khau|cho tui mat khau|cho em mat khau|password cong|mat khau cong|mat ma cong|cho nguoi than|nguoi nha vao|muon vao|ban vao choi|shipper|ship hang|giao hang|ship do|nhan hang|don hang|vao gara|mo gara|quen pass|cua to|cua nho|cua gara|cua sanh|mo sanh|vao sanh|pass sanh|ma sanh|cua phong|cua lab|phong lab|chieu vao|chieu ra|chon cua khac|cua khac|doi cua|chon cua|mo cua khac|mo them cua)\b/i.test(normText)
+        || /\b(mở cổng|mở cửa|mở phòng|quên thẻ|quên thẻ từ|vào nhà|vào phòng|lấy passcode|lấy mã cửa|mã mở cửa|passcode|password|mật khẩu|mật mã|mã pin|xin pass|cho pass|xin mã pin|cho mã pin|lấy mã pin|xin mk|cho mk|lấy mk|lấy pass|xin mật khẩu|cho mật khẩu|cho tui mật khẩu|cho em mật khẩu|cho người thân|người nhà vào|muốn vào|bạn vào chơi|shipper|ship hàng|giao hàng|ship đồ|nhận hàng|đơn hàng|vào gara|mở gara|quên pass|cửa to|cửa nhỏ|cửa gara|cửa sảnh|mở sảnh|vào sảnh|pass sảnh|mã sảnh|cửa phòng|cửa lab|phòng lab|chiều vào|chiều ra|chọn cửa khác|cửa khác|đổi cửa|chọn cửa|mở cửa khác|mở thêm cửa)\b/i.test(text);
 
     if (isGateAccess) {
         let doorType: GateDoorType = "UNSPECIFIED";
@@ -144,6 +144,11 @@ export function extractIntentAndEntities(text: string, currentRoom?: string): In
         const isGara = /\b(gara|ham xe|ham gara|cua gara|mo gara|gui xe|cat xe)\b/i.test(normText)
             || /\b(gara|hầm xe|hầm gara|cửa gara|mở gara|gửi xe|cất xe)\b/i.test(text);
 
+        const isCuaSanh = /\b(cua sanh|mo cua sanh|mo sanh|vao sanh|pass sanh|ma sanh|cong sanh)\b/i.test(normText)
+            || /^(sanh|cua sanh)$/i.test(normText)
+            || /\b(cửa sảnh|mở cửa sảnh|mở sảnh|vào sảnh|pass sảnh|mã sảnh|cổng sảnh)\b/i.test(text)
+            || /^(sảnh|cửa sảnh)$/i.test(text.trim());
+
         const isRoom = /\b(cua phong|phong rieng|vao phong|mo phong|pass phong|ma phong|cua lab|phong lab|mo lab)\b/i.test(normText)
             || /^(phong|cua phong|lab|phong lab)$/i.test(normText)
             || /\b(cửa phòng|phòng riêng|vào phòng|mở phòng|pass phòng|mã phòng|cửa lab|phòng lab|mở lab)\b/i.test(text);
@@ -151,6 +156,7 @@ export function extractIntentAndEntities(text: string, currentRoom?: string): In
         if (isCuaTo) doorType = "CUA_TO";
         else if (isCuaNho) doorType = "CUA_NHO";
         else if (isGara) doorType = "GARA";
+        else if (isCuaSanh) doorType = "CUA_SANH";
         else if (isRoom) doorType = "ROOM";
         else doorType = "UNSPECIFIED";
 
@@ -188,9 +194,10 @@ export function extractIntentAndEntities(text: string, currentRoom?: string): In
                 { title: "🚶 Cửa nhỏ", payload: "Cửa nhỏ" },
                 { title: "🚗 Cửa gara", payload: "Cửa gara" },
                 { title: "🏠 Cửa phòng", payload: "Cửa phòng" },
+                { title: "🏢 Cửa sảnh", payload: "Cửa sảnh" },
             ];
-        } else if (direction === "UNSPECIFIED") {
-            const doorName = doorType === "CUA_TO" ? "Cửa to" : doorType === "CUA_NHO" ? "Cửa nhỏ" : doorType === "GARA" ? "Gara" : "Cửa phòng";
+        } else if (doorType !== "ROOM" && doorType !== "CUA_SANH" && direction === "UNSPECIFIED") {
+            const doorName = doorType === "CUA_TO" ? "Cửa to" : doorType === "CUA_NHO" ? "Cửa nhỏ" : "Gara";
             recommendedButtons = [
                 { title: `🟢 Chiều vào (${doorName})`, payload: `${doorName} chiều vào` },
                 { title: `🔴 Chiều ra (${doorName})`, payload: `${doorName} chiều ra` },
@@ -202,10 +209,11 @@ export function extractIntentAndEntities(text: string, currentRoom?: string): In
                 { title: "🚶 Cửa nhỏ", payload: "Cửa nhỏ" },
                 { title: "🚗 Cửa gara", payload: "Cửa gara" },
                 { title: "🏠 Cửa phòng", payload: "Cửa phòng" },
+                { title: "🏢 Cửa sảnh", payload: "Cửa sảnh" },
             ];
         }
 
-        const doorLabel = doorType === "CUA_TO" ? "CỬA TO" : doorType === "CUA_NHO" ? "CỬA NHỎ" : doorType === "GARA" ? "GARA" : doorType === "ROOM" ? "PHÒNG" : "CHỌN CỬA";
+        const doorLabel = doorType === "CUA_TO" ? "CỬA TO" : doorType === "CUA_NHO" ? "CỬA NHỎ" : doorType === "GARA" ? "GARA" : doorType === "CUA_SANH" ? "CỬA SẢNH" : doorType === "ROOM" ? "PHÒNG" : "CHỌN CỬA";
         const dirLabel = direction === "IN" ? "VÀO" : direction === "OUT" ? "RA" : "CHƯA CHỌN CHIỀU";
 
         return {
