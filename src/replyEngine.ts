@@ -1,6 +1,7 @@
 import { generateRagReply } from "./rag/ragEngine";
 import { classifyTopicAndReply } from "./topicEngine";
 import { removeVietnameseDiacritics, normalizeTelexTypos, splitUnspacedWords } from "./utils/textUtils";
+import { formatVietnamDateTime } from "./utils/timeUtils";
 import { addMessageToSession, updateSessionContext, getSession } from "./memory/sessionMemory";
 import { extractIntentAndEntities, IntentResult, QuickReplyButton } from "./intentEngine";
 import { createTicket, formatAdminTicketMessage, Ticket } from "./ticket/ticketService";
@@ -208,7 +209,7 @@ export async function generateReplyWithButtons(userText: string, userId: string 
         // 2. Chuyển tiếp tin nhắn cho Chủ nhà / Admin nếu khách chưa có tag muốn liên hệ chủ nhà, hỏi thuê phòng, hoặc cần hỗ trợ
         if (isLandlordContactRequest(userText, normText) || intentResult.intent === "ADMIN_REQUEST") {
             const extractedPhone = extractPhoneNumber(userText) || (session as any).phone || intentResult.phone || "Chưa cung cấp";
-            const timeStr = new Date().toLocaleString("vi-VN");
+            const timeStr = formatVietnamDateTime();
 
             const adminMsg =
                 `🔔 [TIN NHẮN CHUYỂN TIẾP CHO CHỦ NHÀ / ADMIN]\n` +
@@ -248,7 +249,7 @@ export async function generateReplyWithButtons(userText: string, userId: string 
     if (/^(admin|lien\s*he|liên\s*hệ)$/i.test(userText.trim())) {
         const phone = (session as any).phone || intentResult.phone || "Chưa cung cấp";
         const roomNumber = session.roomNumber || "Chưa xác định";
-        const timeStr = new Date().toLocaleString("vi-VN");
+        const timeStr = formatVietnamDateTime();
         const adminMsg = `📩 [YÊU CẦU CHUYỂN GIAO BAN QUẢN LÝ / ADMIN]\n👤 ID Zalo: ${userId}\n📞 Số điện thoại: ${phone}\n🏠 Số phòng: ${roomNumber}\n⏰ Thời gian: ${timeStr}`;
 
         console.log(`[replyEngine] Direct admin forward for user ${userId}:`, adminMsg);
@@ -426,7 +427,7 @@ export async function generateReplyWithButtons(userText: string, userId: string 
 
                     if (!isReused) {
                         const expireStr = `${result.validMinutes ?? 30} phút`;
-                        adminNotificationMsg = `🚪 [PASSCODE ĐÃ CẤP]\n• Cửa: ${doorLabel} (${targetLockCode})\n• Phòng: ${roomNum} (${tagCode})\n• Cư dân: ${userRoleCtx.tenantName || "Cư dân"}\n• Mã PIN: ${result.passcode}\n• Hiệu lực: ${expireStr}\n• Thời gian cấp: ${new Date().toLocaleString("vi-VN")}`;
+                        adminNotificationMsg = `🚪 [PASSCODE ĐÃ CẤP]\n• Cửa: ${doorLabel} (${targetLockCode})\n• Phòng: ${roomNum} (${tagCode})\n• Cư dân: ${userRoleCtx.tenantName || "Cư dân"}\n• Mã PIN: ${result.passcode}\n• Hiệu lực: ${expireStr}\n• Thời gian cấp: ${formatVietnamDateTime()}`;
                     }
 
                     // ĐÍNH KÈM NÚT "CHỌN CỬA KHÁC" để cư dân thuận tiện mở tiếp các cửa khác nếu cần
@@ -509,7 +510,7 @@ export async function generateReplyWithButtons(userText: string, userId: string 
             : `Dạ, Quản gia AI đã nhận được yêu cầu báo sự cố / sửa chữa${roomInfo}!\n\nBạn vui lòng mở liên kết bên dưới để gửi thông tin hư hỏng, đội kỹ thuật sẽ chuẩn bị dụng cụ và hỗ trợ bạn sớm nhất nhé:\n\n📋 FORM YÊU CẦU SỬA CHỮA:\n👉 ${displayUrl}\n\n💡 Bạn có thể đính kèm ảnh/video mô tả hư hỏng trong form ạ.\n📞 Hotline hỗ trợ: ${ADMIN_PHONE_NUMBER}`;
 
         // Gửi thông báo tạm cho Admin biết có khách đang báo sự cố (trước khi khách điền form)
-        adminNotificationMsg = `📥 [KHÁCH ĐANG BÁO SỰ CỐ]\n👤 Zalo ID: ${userId}\n🏠 Phòng: ${roomNumber || "Chưa rõ"} - ${toaNha}\n💬 Tin nhắn: "${userText}"\n⏰ Thời gian: ${new Date().toLocaleString("vi-VN")}\n\n👉 Khách đã được gửi link form Lark Base để điền thông tin chi tiết.`;
+        adminNotificationMsg = `📥 [KHÁCH ĐANG BÁO SỰ CỐ]\n👤 Zalo ID: ${userId}\n🏠 Phòng: ${roomNumber || "Chưa rõ"} - ${toaNha}\n💬 Tin nhắn: "${userText}"\n⏰ Thời gian: ${formatVietnamDateTime()}\n\n👉 Khách đã được gửi link form Lark Base để điền thông tin chi tiết.`;
     }
 
     // 4. Phân loại theo Topic & Sub-branches

@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import axios from "axios";
 import { removeVietnameseDiacritics } from "../utils/textUtils";
+import { formatVietnamDateTime, getVietnamDateParts } from "../utils/timeUtils";
 import { ADMIN_PHONE_NUMBER } from "../config/adminConfig";
 import { getSession, updateSessionContext } from "../memory/sessionMemory";
 import { setCachedRole, extractCccd } from "./userRoleService";
@@ -575,7 +576,7 @@ export async function handleCsvTenantClaim(
     );
 
     // Gửi thông báo ngầm cho Admin
-    const adminMsg = `🔔 [XÁC THỰC CƯ DÂN QUA CSV THÀNH CÔNG]\n• Cư dân: ${matchedTenant.tenantName}\n• Phòng: ${matchedTenant.roomNumber} (${matchedTenant.tagCode})\n• CCCD: ${cleanCccd}\n• SĐT: ${matchedTenant.phone || "Chưa có"}\n• Zalo UID: ${zaloUserId}\n• Thời gian: ${new Date().toLocaleString("vi-VN")}`;
+    const adminMsg = `🔔 [XÁC THỰC CƯ DÂN QUA CSV THÀNH CÔNG]\n• Cư dân: ${matchedTenant.tenantName}\n• Phòng: ${matchedTenant.roomNumber} (${matchedTenant.tagCode})\n• CCCD: ${cleanCccd}\n• SĐT: ${matchedTenant.phone || "Chưa có"}\n• Zalo UID: ${zaloUserId}\n• Thời gian: ${formatVietnamDateTime()}`;
     notifyAdmin(adminMsg).catch(() => {});
 
     // Phản hồi cho Cư dân kèm các nút cấp mã cửa nhanh
@@ -716,13 +717,7 @@ export function backupCurrentTenantsCsv(): string | null {
             fs.mkdirSync(BACKUP_DIR, { recursive: true });
         }
 
-        const now = new Date();
-        const y = now.getFullYear();
-        const m = String(now.getMonth() + 1).padStart(2, "0");
-        const d = String(now.getDate()).padStart(2, "0");
-        const h = String(now.getHours()).padStart(2, "0");
-        const min = String(now.getMinutes()).padStart(2, "0");
-        const s = String(now.getSeconds()).padStart(2, "0");
+        const { year: y, month: m, day: d, hour: h, minute: min, second: s } = getVietnamDateParts();
         const backupFileName = `tenants_${y}${m}${d}_${h}${min}${s}.csv`;
         const backupPath = path.join(BACKUP_DIR, backupFileName);
 
@@ -804,7 +799,7 @@ export async function handleAdminCsvUpload(params: {
         loadTenantsFromCsv(true);
         syncActiveLinksWithCsv();
 
-        const timeStr = new Date().toLocaleString("vi-VN");
+        const timeStr = formatVietnamDateTime();
         const backupNote = backupName ? `\n• Bản sao lưu an toàn: ${backupName}` : "";
 
         console.log(`[tenantCsvService] 🎉 Admin ${adminUserId} đã cập nhật thành công danh bạ từ "${fileName}" (${validation.tenants.length} cư dân, ${validation.roomCount} phòng).`);

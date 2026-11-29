@@ -12,6 +12,7 @@ import {
     revokeTenantLink,
     ActiveTenantLink,
 } from "../user/linkApproval";
+import { getVietnamHour } from "../utils/timeUtils";
 
 const ACTIVE_LINKS_FILE = path.resolve(process.cwd(), "data", "active-links.json");
 
@@ -20,11 +21,11 @@ let isInitialized = false;
 let lastNightPollTime = 0;
 
 /**
- * Kiểm tra xem có đang trong khung giờ nghỉ ngơi (23h đêm - 7h sáng) hay không.
+ * Kiểm tra xem có đang trong khung giờ nghỉ ngơi (23h đêm - 7h sáng theo giờ Việt Nam) hay không.
  * Trong khung giờ này, giãn tần suất quét để tiết kiệm tối đa quota API Lark Base.
  */
 function isQuietHours(): boolean {
-    const hour = new Date().getHours();
+    const hour = getVietnamHour();
     return hour >= 23 || hour < 7;
 }
 

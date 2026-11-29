@@ -18,6 +18,7 @@ module.exports = {
       max_memory_restart: "1G",
       env: {
         NODE_ENV: "production",
+        TZ: "Asia/Ho_Chi_Minh",
       },
     },
   ],

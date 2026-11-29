@@ -1,4 +1,5 @@
 import { ADMIN_PHONE_NUMBER } from "../config/adminConfig";
+import { formatVietnamDateTime } from "../utils/timeUtils";
 
 export interface Ticket {
     ticketCode: string;
@@ -107,7 +108,7 @@ export function formatUserTicketMessage(ticket: Ticket): string {
  * Tạo tin nhắn thông báo Ticket DÀNH RIÊNG cho Admin / Ban quản lý (Chỉ gửi ngầm cho Admin)
  */
 export function formatAdminTicketMessage(ticket: Ticket): string {
-    const timeCreated = new Date(ticket.createdAt).toLocaleString("vi-VN");
+    const timeCreated = formatVietnamDateTime(ticket.createdAt);
     const prefTime = ticket.preferredTime || "Trong giờ hành chính";
     const phoneStr = ticket.phone || "Chưa cung cấp";
 

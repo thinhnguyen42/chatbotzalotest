@@ -12,6 +12,7 @@ services:
     environment:
       - NODE_ENV=production
       - PORT=3002
+      - TZ=Asia/Ho_Chi_Minh
       - BGEM3_SERVICE_URL=http://bge-m3:5051
       - PHOBERT_SERVICE_URL=http://phobert:5050
       - ZALO_APP_ID=${ZALO_APP_ID}

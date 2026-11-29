@@ -1,14 +1,15 @@
 import { getNewIncidentRecords, markIncidentNotified, IncidentRecord, isLarkQuotaBlocked } from "../lark/larkClient";
 import { notifyAdmin } from "../zaloClient";
+import { formatVietnamDateTime, getVietnamHour } from "../utils/timeUtils";
 
 let isPolling = false;
 let lastNightPollTime = 0;
 
 /**
- * Kiểm tra xem có đang trong khung giờ nghỉ ngơi (23h đêm - 7h sáng) hay không.
+ * Kiểm tra xem có đang trong khung giờ nghỉ ngơi (23h đêm - 7h sáng theo giờ Việt Nam) hay không.
  */
 function isQuietHours(): boolean {
-    const hour = new Date().getHours();
+    const hour = getVietnamHour();
     return hour >= 23 || hour < 7;
 }
 
@@ -18,8 +19,8 @@ function isQuietHours(): boolean {
 function formatAdminIncidentNotification(incident: IncidentRecord): string {
     const maCode = incident.maCode || "Chưa có mã";
     const thoiGian = incident.thoiGian
-        ? new Date(Number(incident.thoiGian)).toLocaleString("vi-VN")
-        : new Date().toLocaleString("vi-VN");
+        ? formatVietnamDateTime(Number(incident.thoiGian))
+        : formatVietnamDateTime();
     const sdt = incident.sdtLienHe || "Chưa cung cấp";
     const zaloId = incident.zaloUserId || "Không rõ";
 

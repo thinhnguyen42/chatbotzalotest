@@ -29,10 +29,13 @@ RUN pnpm prune --prod
 # ====================================================
 FROM node:24-alpine AS runner
 
+RUN apk add --no-cache tzdata
+
 WORKDIR /app
 
 ENV NODE_ENV=production
 ENV PORT=3002
+ENV TZ=Asia/Ho_Chi_Minh
 
 # Copy production artifacts and dependencies from builder stage
 COPY --from=builder /app/package.json ./

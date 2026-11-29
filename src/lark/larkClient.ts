@@ -2,6 +2,7 @@ import axios from "axios";
 import fs from "fs";
 import path from "path";
 import "dotenv/config";
+import { formatVietnamDateTime } from "../utils/timeUtils";
 
 // Configuration from environment variables
 export const LARK_APP_ID = process.env.LARK_APP_ID || "cli_aa110d24dd385e18";
@@ -106,7 +107,7 @@ export function recordLarkQuotaExceeded(reason?: string): void {
     quotaBlockedUntil = Math.max(Date.now() + 2 * 60 * 60 * 1000, nextMonth.getTime());
     console.warn(
         `[larkClient] ⚠️ QUOTA EXCEEDED (99991403): Quota API Lark Base tháng này đã vượt mức!` +
-        ` Kích hoạt Circuit Breaker: Tự động dùng Local Cache & tenants.csv đến ${new Date(quotaBlockedUntil).toLocaleString("vi-VN")}. (${reason || "Quota limit"})`
+        ` Kích hoạt Circuit Breaker: Tự động dùng Local Cache & tenants.csv đến ${formatVietnamDateTime(quotaBlockedUntil)}. (${reason || "Quota limit"})`
     );
 }
 
