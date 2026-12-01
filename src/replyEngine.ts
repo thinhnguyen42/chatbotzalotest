@@ -408,22 +408,19 @@ export async function generateReplyWithButtons(userText: string, userId: string 
                     const isAdmin = userRoleCtx.role === "ADMIN";
                     const quota = getPasscodeQuotaStatus(userId, isAdmin);
                     const quotaLine = quota.isUnlimited
-                        ? `📊 Số lượt tạo mã còn lại hôm nay: Không giới hạn (Admin/Whitelist).`
-                        : `📊 Số lượt tạo mã mới còn lại trong ngày hôm nay: ${quota.remaining}/${quota.maxPerDay} lần.`;
+                        ? `📊 Lượt tạo hôm nay: Không giới hạn (Admin/Whitelist)`
+                        : `📊 Lượt tạo hôm nay còn: ${quota.remaining}/${quota.maxPerDay} lần`;
 
                     const header = isReused
-                        ? `🔑 Mã mở ${doorLabel} đang dùng của bạn:`
-                        : `🔑 Quản gia AI gửi bạn mã mở ${doorLabel}:`;
+                        ? `🔑 Mã mở ${doorLabel} (đang dùng)`
+                        : `🔑 Mã mở ${doorLabel}`;
 
                     reply =
-                        `${header}\n\n` +
-                        `👉 Mã PIN: ${result.passcode}\n\n` +
-                        `📌 Hướng dẫn mở khóa:\n` +
-                        `• Nhập dãy số ${result.passcode} rồi bấm phím # ở cuối (${result.passcode}#) để hoàn thành mở khóa.\n` +
-                        `• Nếu lỡ bấm sai số, bấm phím * để xóa và nhập lại.\n` +
-                        `• Sau khi qua cửa, bạn nhớ khép cửa cẩn thận và không chia sẻ mã cho người lạ nhé!\n\n` +
-                        `⚠️ Lưu ý: Tính năng sinh passcode tự động chỉ dành cho trường hợp khẩn cấp (quên/mất thẻ từ, người thân đến đột xuất...).\n` +
-                        `${quotaLine}`;
+                        `${header}\n` +
+                        `👉 Mã PIN: ${result.passcode}\n` +
+                        `${quotaLine}\n\n` +
+                        `📌 Cách mở: Nhập ${result.passcode}# để mở khóa (bấm sai dùng * để xóa).\n` +
+                        `⚠️ Lưu ý: Khép cửa cẩn thận, không chia sẻ mã cho người lạ. Chỉ dùng khi khẩn cấp (quên/mất thẻ từ, người thân đến đột xuất).`;
 
                     if (!isReused) {
                         const expireStr = `${result.validMinutes ?? 30} phút`;
