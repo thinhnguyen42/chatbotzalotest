@@ -268,17 +268,28 @@ export async function sendTextMessage(userId: string, text: string): Promise<voi
     }
 }
 
-export async function sendQuickReplies(
+export const MAX_ZALO_QUICK_REPLY_BUTTONS = 5;
+
+export function chunkQuickReplyButtons<T>(
+    buttons: T[],
+    maxPerMessage: number = MAX_ZALO_QUICK_REPLY_BUTTONS
+): T[][] {
+    if (!buttons || buttons.length === 0) return [];
+    const size = Math.max(1, maxPerMessage);
+    const chunks: T[][] = [];
+    for (let i = 0; i < buttons.length; i += size) {
+        chunks.push(buttons.slice(i, i + size));
+    }
+    return chunks;
+}
+
+async function sendQuickReplyBatch(
     userId: string,
     text: string,
     buttons: Array<{ title: string; payload: string }>
 ): Promise<void> {
-    if (!buttons || buttons.length === 0) {
-        return sendTextMessage(userId, text);
-    }
-
     let token = await ensureValidToken();
-    const formattedButtons = buttons.slice(0, 5).map((b) => ({
+    const formattedButtons = buttons.map((b) => ({
         title: b.title.length > 100 ? b.title.substring(0, 100) : b.title,
         type: "oa.query.show",
         payload: b.payload || b.title,
@@ -309,6 +320,31 @@ export async function sendQuickReplies(
             }
         );
 
+        if (
+            res.data &&
+            res.data.error !== 0 &&
+            (res.data.error === -216 ||
+                (typeof res.data.message === "string" && res.data.message.toLowerCase().includes("token")))
+        ) {
+            try {
+                console.log("[zaloClient] Token hết hạn khi gửi Interactive Buttons, thử refresh và gửi lại...");
+                await refreshAccessToken();
+                token = tokenState.accessToken;
+                res = await axios.post(
+                    "https://openapi.zalo.me/v3.0/oa/message/cs",
+                    payload,
+                    {
+                        headers: {
+                            "Content-Type": "application/json",
+                            access_token: token,
+                        },
+                    }
+                );
+            } catch (refreshErr: any) {
+                console.error("[zaloClient] Lỗi khi thử lại gửi Interactive Buttons sau refresh token:", refreshErr.message);
+            }
+        }
+
         if (res.data && res.data.error === 0) {
             const msgId = res.data.data?.message_id;
             if (msgId) markMsgIdAsBotSent(msgId);
@@ -322,6 +358,22 @@ export async function sendQuickReplies(
     } catch (err: any) {
         console.warn("[zaloClient] Lỗi gửi Interactive Buttons, dùng fallback sendTextMessage:", err.message);
         await sendTextMessage(userId, text);
+    }
+}
+
+export async function sendQuickReplies(
+    userId: string,
+    text: string,
+    buttons: Array<{ title: string; payload: string }>
+): Promise<void> {
+    if (!buttons || buttons.length === 0) {
+        return sendTextMessage(userId, text);
+    }
+
+    const batches = chunkQuickReplyButtons(buttons, MAX_ZALO_QUICK_REPLY_BUTTONS);
+    for (let i = 0; i < batches.length; i++) {
+        const batchText = i === 0 ? text : "Các mục hỗ trợ khác:";
+        await sendQuickReplyBatch(userId, batchText, batches[i]);
     }
 }
 

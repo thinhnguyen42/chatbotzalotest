@@ -71,6 +71,14 @@ export function splitUnspacedWords(str: string): string {
         [/\bthuephong\b/gi, "thue phong"],
         [/\bxemphong\b/gi, "xem phong"],
         [/\bgiahan\b/gi, "gia han"],
+        [/\bquenkhoa\b/gi, "quen khoa"],
+        [/\bquenthe\b/gi, "quen the"],
+        [/\bquenthetu\b/gi, "quen the tu"],
+        [/\bmatthe\b/gi, "mat the"],
+        [/\bmatthetu\b/gi, "mat the tu"],
+        [/\bmapin\b/gi, "ma pin"],
+        [/\bmamocua\b/gi, "ma mo cua"],
+        [/\bmacua\b/gi, "ma cua"],
     ];
 
     for (const [pattern, replacement] of UNSPACED_RULES) {

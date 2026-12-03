@@ -74,6 +74,24 @@ const SPECIAL_RULES: SpecialRule[] = [
     },
 ];
 
+export const RESIDENT_GREETING_BUTTONS: QuickReplyButton[] = [
+    { title: "📍 Địa chỉ", payload: "Địa chỉ" },
+    { title: "🧾 Hóa đơn", payload: "Hóa đơn" },
+    { title: "📋 Nội quy nhà", payload: "Nội quy nhà" },
+    { title: "🧯 PCCC", payload: "PCCC" },
+    { title: "🛠 Bảo trì", payload: "Bảo trì" },
+    { title: "📞 Liên hệ", payload: "Liên hệ" },
+    { title: "🔑 Quên khóa", payload: "Quên khóa" },
+];
+
+export const GUEST_GREETING_BUTTONS: QuickReplyButton[] = [
+    { title: "📍 Địa chỉ", payload: "Địa chỉ" },
+    { title: "💰 Chi phí", payload: "Chi phí" },
+    { title: "📋 Nội quy nhà", payload: "Nội quy nhà" },
+    { title: "🧯 PCCC", payload: "PCCC" },
+    { title: "📞 Liên hệ", payload: "Liên hệ" },
+];
+
 /**
  * Làm sạch cú pháp Markdown (như **, *, __) và chuẩn hóa khoảng cách xuống dòng
  * giúp văn bản hiển thị đẹp mắt, tự nhiên trên Zalo (vốn không hỗ trợ Markdown).
@@ -515,6 +533,14 @@ export async function generateReplyWithButtons(userText: string, userId: string 
         const topicResult = classifyTopicAndReply(userText);
         if (topicResult.matched) {
             reply = topicResult.answer;
+            if (topicResult.topicId === "greeting") {
+                session.pendingGateAction = undefined;
+                const isRegisteredResident =
+                    userRoleCtx.role === "PRIMARY_LEASEHOLDER" ||
+                    userRoleCtx.role === "CO_RESIDENT" ||
+                    userRoleCtx.role === "ADMIN";
+                customButtons = isRegisteredResident ? RESIDENT_GREETING_BUTTONS : GUEST_GREETING_BUTTONS;
+            }
         }
     }
 

@@ -34,7 +34,7 @@
         "tro giup",
         "hi"
       ],
-      "answer": "Xin chào bạn! Quản gia AI của SunHavens rất vui được hỗ trợ bạn.\n\nHiện tại, bạn đang quan tâm đến thông tin nào của căn hộ ạ? Bạn có thể gõ trực tiếp các từ khóa này để em gửi thông tin ngay lập tức nhé:\n- [Địa chỉ] - Xem vị trí chính xác của tòa nhà.\n- [Chi phí] - Xem tiền điện, nước, phí dịch vụ hằng tháng.\n- [Nội quy nhà] - Xem quy định giờ giấc, bạn bè, nuôi pet.\n- [PCCC] - Hướng dẫn an toàn phòng cháy chữa cháy.\n- [Bảo trì] - Báo sự cố hư hỏng trang thiết bị trong phòng.\n- [Liên hệ] - Lấy số hotline ban quản lý tòa nhà.\n\nNếu bạn có câu hỏi khác, cứ nhắn trực tiếp vào đây, em sẽ hỗ trợ bạn ngay nha!"
+      "answer": "Xin chào bạn! Quản gia AI của SunHavens rất vui được hỗ trợ bạn.\n\nBạn cần hỗ trợ thông tin gì ạ? Hãy chọn một mục bên dưới để em hỗ trợ ngay nhé!\n\nNếu có câu hỏi khác, bạn cứ nhắn trực tiếp vào đây nha!"
     },
     {
       "id": "address",
