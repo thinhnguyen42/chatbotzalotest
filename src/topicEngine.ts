@@ -50,7 +50,7 @@ export function loadFaqJsonData(): JsonFaqData {
  */
 export function correctTypoVariants(str: string): string {
     if (!str) return "";
-    let s = str.toLowerCase();
+    let s = str.replace(/[\u2010-\u2015\u2212]/g, "-").toLowerCase();
 
     const TYPO_RULES: [RegExp, string][] = [
         [/\b(xig|xuao|xao|chin|xung|xib)\s+(chao|chaoo)\b/gi, "xin chao"],
@@ -60,8 +60,9 @@ export function correctTypoVariants(str: string): string {
         [/\btoa\s+(nha|nhja|nhha)\s+o\s+(dau|daau)\b/gi, "toa nha o dau"],
         [/\bnoi\s+(quui|quyn|quyy|qui)\b/gi, "noi quy"],
         [/\b(qui|quyy)\s+(dinh|dinjh|dinhj)\b/gi, "quy dinh"],
-        [/\b(wjfi|wfi|wifii|wi-fi)\b/gi, "wifi"],
-        [/\bmat\s+khau\s+(wf|wif)\b/gi, "mat khau wifi"],
+        [/\b(wjfi|wfi|wifii+|wi[\s-]+fi)\b/gi, "wifi"],
+        [/\b(mat\s+khau|pass|pas|password|mk|ten|mang|ket\s+noi)\s+(wf|wif)\b/gi, "$1 wifi"],
+        [/\b(wf|wif)\s+(phong|nha|toa\s+nha)\b/gi, "wifi $2"],
         [/\bbao\s+(hongg|hng|honng)\b/gi, "bao hong"],
         [/\b(huu|hux)\s+hong\b/gi, "hu hong"],
         [/\bphong\s+chay\s+(chua\s+chay)?\b/gi, "pccc"],
@@ -84,8 +85,8 @@ function fuzzyMatchKeywords(normalizedInput: string, keywords: string[]): boolea
     const inputWords = inputClean.split(/\s+/).filter((w) => w.length >= 1);
 
     for (const kw of keywords) {
-        const cleanKw = kw.replace(/[?.,!]/g, "").trim();
-        const normKw = removeVietnameseDiacritics(correctTypoVariants(normalizeTelexTypos(cleanKw))).trim();
+        const cleanKw = kw.replace(/[?.,!]/g, "").replace(/[\u2010-\u2015\u2212]/g, "-").trim();
+        const normKw = correctTypoVariants(removeVietnameseDiacritics(normalizeTelexTypos(cleanKw))).trim();
         if (!normKw) continue;
 
         // 1. Direct word-boundary match or string equality
@@ -164,9 +165,15 @@ export function classifyTopicAndReply(userText: string): { topicId: string; answ
     }
 
     // Process & normalize text
-    const cleanText = splitUnspacedWords(normalizeTelexTypos(trimmed));
-    const typoCorrected = correctTypoVariants(cleanText);
-    const normInput = removeVietnameseDiacritics(typoCorrected);
+    let rawDashFixed = trimmed.replace(/[\u2010-\u2015\u2212]/g, "-");
+    if (
+        /\bmạng\b/i.test(rawDashFixed) &&
+        /\b(mật\s+khẩu|mat\s+khau|pass(?:word)?|mk|kết\s+nối|ket\s+noi|không\s+vào\s+được|ko\s+vào\s+được|tên\s+mạng|ten\s+mang)\b/i.test(rawDashFixed)
+    ) {
+        rawDashFixed = rawDashFixed.replace(/\bmạng\b/gi, "wifi");
+    }
+    const cleanText = splitUnspacedWords(normalizeTelexTypos(rawDashFixed));
+    const normInput = correctTypoVariants(removeVietnameseDiacritics(cleanText));
 
     // 1. Check Greeting sub-branch first
     const greetingTopic = data.topics.find((t) => t.id === "greeting");
@@ -194,7 +201,7 @@ export function classifyTopicAndReply(userText: string): { topicId: string; answ
     }
 
     // 3. Multi-intent Matching: Check all specific topics and collect ALL matched categories
-    const matchedTopics: JsonFaqTopic[] = [];
+    let matchedTopics: JsonFaqTopic[] = [];
 
     for (const topic of data.topics) {
         if (topic.id === "greeting" || topic.id === "emergency" || topic.id === "default") continue;
@@ -203,6 +210,21 @@ export function classifyTopicAndReply(userText: string): { topicId: string; answ
         if (fuzzyMatchKeywords(normInput, allKeywords)) {
             console.log(`[topicEngine] Multi-intent matched topic: ${topic.id} (${topic.name}) for input "${userText}"`);
             matchedTopics.push(topic);
+        }
+    }
+
+    if (matchedTopics.some((t) => t.id === "wifi") && matchedTopics.length > 1) {
+        const hasExplicitDoorKeyCard =
+            /\b(cua|cong|the\s+tu|chia\s+khoa|khoa\s+cua|khoa\s+phong|ma\s+so|lam\s+lai\s+the|passcode|ma\s+pin)\b/i.test(normInput);
+        if (!hasExplicitDoorKeyCard) {
+            matchedTopics = matchedTopics.filter((t) => t.id !== "key_password");
+        }
+
+        const isWifiPasswordQuery = /\b(mat\s+khau|pass|pas|password|mk|ten\s+wifi|ssid)\b/i.test(normInput);
+        const hasOtherApplianceOrRepair =
+            /\b(may\s+lanh|dieu\s+hoa|may\s+giat|tu\s+lanh|voi\s+nuoc|bon\s+cau|bong\s+den|khoa\s+cua|bao\s+tri|goi\s+tho|sua\s+chua)\b/i.test(normInput);
+        if (isWifiPasswordQuery && !hasOtherApplianceOrRepair) {
+            matchedTopics = matchedTopics.filter((t) => t.id !== "maintenance_report");
         }
     }
 

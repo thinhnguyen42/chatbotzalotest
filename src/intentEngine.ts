@@ -23,6 +23,7 @@ export interface IntentResult {
     gateTarget?: GateAccessTarget;
     doorType?: GateDoorType;
     direction?: GateDirection;
+    needsForgotCardConfirmation?: boolean;
 }
 
 const DEFAULT_BUTTONS: QuickReplyButton[] = [
@@ -45,7 +46,7 @@ const DEVICE_PATTERNS: Array<{ type: string; regex: RegExp }> = [
 ];
 
 const EXPLICIT_GATE_ACCESS_REGEX =
-    /\b(mo cong|mo cua|mo phong|quen the|quen the tu|vao nha|vao phong|lay passcode|xin passcode|tao passcode|cap passcode|lay ma cua|ma cua|ma mo cua|ma vao cua|ma so cua|ma so mo cua|ma so vao cua|passcode|password|mat khau|mat ma|ma pin|pin mo cua|pin vao cua|xin pass|cho pass|tao pass|cap pass|xin ma pin|cho ma pin|lay ma pin|tao ma pin|cap ma pin|xin mk|cho mk|lay mk|tao mk|cap mk|lay pass|xin mat khau|cho mat khau|lay mat khau|cho tui mat khau|cho em mat khau|password cong|mat khau cong|mat ma cong|cho nguoi than|nguoi nha vao|muon vao|ban vao choi|shipper|ship hang|giao hang|ship do|nhan hang|don hang|vao gara|mo gara|quen pass|cua to|cua nho|cua gara|cua sanh|mo sanh|vao sanh|pass sanh|ma sanh|cua phong|cua lab|phong lab|chieu vao|chieu ra|chon cua khac|cua khac|doi cua|chon cua|mo cua khac|mo them cua)\b/i;
+    /\b(mo cong|mo cua|mo phong|quen the|quen the tu|vao nha|vao phong|lay passcode|xin passcode|tao passcode|cap passcode|lay ma cua|ma cua|ma mo cua|ma vao cua|ma so cua|ma so mo cua|ma so vao cua|passcode|password|pass cua|pass mo cua|pass vao cua|pass cong|pass mo cong|pass vao cong|pass nha|pass khoa|mat khau|mat khau cua|mat khau mo cua|mat khau vao cua|mat ma|ma pin|pin cua|pin mo cua|pin vao cua|xin pass|cho pass|tao pass|cap pass|xin ma pin|cho ma pin|lay ma pin|tao ma pin|cap ma pin|xin mk|cho mk|lay mk|tao mk|cap mk|mk cua|mk mo cua|mk vao cua|mk cong|lay pass|xin mat khau|cho mat khau|lay mat khau|cho tui mat khau|cho em mat khau|password cong|mat khau cong|mat ma cong|cho nguoi than|nguoi nha vao|muon vao|ban vao choi|shipper|ship hang|giao hang|ship do|nhan hang|don hang|vao gara|mo gara|quen pass|cua to|cua nho|cua gara|cua sanh|mo sanh|vao sanh|pass sanh|ma sanh|cua phong|cua lab|phong lab|chieu vao|chieu ra|chon cua khac|cua khac|doi cua|chon cua|mo cua khac|mo them cua)\b/i;
 
 const FORGOT_OR_LOST_ACCESS_MEANS_REGEX =
     /\b(?:(?:de|bo|lo|bi|lam|danh)\s+)?(?:quen|mat|rot|roi)\s+(?:(?:mat|mang|dem|cam|lay)\s+)?(?:theo\s+)?(?:(?:cai|chiec|bo|tam|cuc)\s+)?(?:(?:chia\s+)?khoa(?!\s+(?:xe|tu lanh|vali|hoc))\b|the\s+(?:tu|phong|cua|ra vao|mo cua|vao cua)\b|the(?!\s+(?:nao|nay|kia|day|a|nhi|nha|ngan hang|atm|cccd|cmnd|can cuoc|bhyt|sinh vien|bao hiem|tin dung))\b)/i;
@@ -62,17 +63,89 @@ const FORGOT_ACCESS_CODE_REGEX =
 const REQUEST_ACCESS_CODE_REGEX =
     /\b(?:xin|lay|tao|cap|cho|gui|can|muon|nho)\s+(?:(?:minh|em|toi|tui|anh|chi|giup|ho|dum|lai|them|moi|1|mot|xin|lay|tao|cap)\s+){0,3}(?:ma(?:\s+so)?(?:\s+(?:mo|vao))?\s*(?:cua|cong|phong|sanh|gara|nha)|ma\s+pin|pin\s+(?:mo|vao)\s+(?:cua|cong)|passcode|password|pass|mat\s+khau|mat\s+ma|mk)\b/i;
 
+const DIRECT_PASSCODE_OR_REASON_REGEX =
+    /\b(passcode|chon cua khac|cua khac|doi cua|chon cua|mo cua khac|mo them cua|cho nguoi than|nguoi nha vao|ban vao choi|tao\s+(?:(?:minh|em|toi|tui|anh|chi|giup|ho|dum|lai|them|moi|1|mot)\s+){0,3}(?:ma|pin|pass|mat khau|mat ma|mk)|cap\s+(?:(?:minh|em|toi|tui|anh|chi|giup|ho|dum|lai|them|moi|1|mot)\s+){0,3}(?:ma|pin|pass|mat khau|mat ma|mk))\b/i;
+
+const GENERIC_DOOR_CODE_QUERY_REGEX =
+    /\b(pass\s*(?:mo|vao)?\s*(?:cua|cong|nha|khoa)|password\s*(?:mo|vao)?\s*(?:cua|cong|nha|khoa)|mat\s+khau\s*(?:mo|vao)?\s*(?:cua|cong|nha|khoa)|mat\s+ma\s*(?:mo|vao)?\s*(?:cua|cong|nha|khoa)|mk\s*(?:mo|vao)?\s*(?:cua|cong|nha|khoa)|ma(?:\s+so)?(?:\s+(?:mo|vao))?\s*(?:cua|cong|khoa)|pin\s*(?:mo|vao)?\s*(?:cua|cong|khoa)|ma\s+pin|xin\s+(?:(?:minh|em|toi|tui|anh|chi|giup|ho|dum|lai|them|moi|1|mot)\s+){0,3}(?:pass|password|mat\s+khau|mat\s+ma|mk|ma(?:\s+so)?(?:\s+(?:mo|vao))?\s*(?:cua|cong)?)|lay\s+(?:(?:minh|em|toi|tui|anh|chi|giup|ho|dum|lai|them|moi|1|mot)\s+){0,3}(?:pass|password|mat\s+khau|mat\s+ma|mk|ma(?:\s+so)?(?:\s+(?:mo|vao))?\s*(?:cua|cong)?)|cho\s+(?:(?:minh|em|toi|tui|anh|chi|giup|ho|dum|lai|them|moi|1|mot|xin|lay)\s+){0,3}(?:pass|password|mat\s+khau|mat\s+ma|mk|ma(?:\s+so)?(?:\s+(?:mo|vao))?\s*(?:cua|cong)?)|gui\s+(?:(?:minh|em|toi|tui|anh|chi|giup|ho|dum|lai|them|moi|1|mot)\s+){0,3}(?:pass|password|mat\s+khau|mat\s+ma|mk|ma(?:\s+so)?(?:\s+(?:mo|vao))?\s*(?:cua|cong)?))\b/i;
+
+function shouldConfirmForgotCard(text: string, normText: string, doorType: GateDoorType): boolean {
+    if (doorType !== "UNSPECIFIED") return false;
+
+    const rawLower = normalizeDashes((text || "").toLowerCase());
+    const rawNormText = removeVietnameseDiacritics(splitUnspacedWords(rawLower));
+    const candidates = normText && normText !== rawNormText ? [rawNormText, normText] : [rawNormText];
+
+    const hasForgotOrLostReason = candidates.some(
+        (c) =>
+            FORGOT_OR_LOST_ACCESS_MEANS_REGEX.test(c) ||
+            NO_ACCESS_MEANS_REGEX.test(c) ||
+            LEFT_ACCESS_MEANS_IN_ROOM_REGEX.test(c) ||
+            FORGOT_ACCESS_CODE_REGEX.test(c) ||
+            /\b(quen\s+the|quen\s+the\s+tu|quen\s+pass|quen\s+khoa|mat\s+the|mat\s+khoa)\b/i.test(c)
+    );
+    if (hasForgotOrLostReason) return false;
+
+    if (candidates.some((c) => DIRECT_PASSCODE_OR_REASON_REGEX.test(c))) return false;
+
+    return candidates.some((c) => GENERIC_DOOR_CODE_QUERY_REGEX.test(c));
+}
+
+const WIFI_DIRECT_SIGNAL_REGEX = /\b(wifi|wi[\s-]?fi|wifii+|wfi|wjfi|internet)\b/i;
+const WIFI_ABBR_SIGNAL_REGEX =
+    /\b(?:mat\s+khau|pass(?:word)?|pas|mk|ten|mang|ket\s+noi)\s+(?:wf|wif)\b|\b(?:wf|wif)\s+(?:phong|nha|toa\s+nha|khong|ko|k|bi|mat|loi|la\s+gi)\b|^(?:wf|wif)(?:\s+(?:a|nha|nhe|oi))?[?.!]*$/i;
+const WIFI_ACCENTED_NETWORK_REGEX = /\bmạng\b/i;
+const WIFI_NETWORK_CONTEXT_REGEX =
+    /\b(mat\s+khau|pass(?:word)?|pas|mk|ten|ket\s+noi|khong\s+vao\s+duoc|ko\s+vao\s+duoc|vao\s+mang|internet|wifi|wi[\s-]?fi)\b/i;
+const EXPLICIT_DOOR_ACCESS_SIGNAL_REGEX =
+    /\b(cua|cong|gara|sanh|cua\s+phong|mo\s+phong|vao\s+phong|pass\s+phong|ma\s+phong|khoa\s+phong|mat\s+khau\s+phong|mk\s+phong|the\s+tu|chia\s+khoa|khoa\s+cua|quen\s+khoa|mat\s+khoa|quen\s+the|mat\s+the|passcode|ma\s+pin|pin\s+mo\s+cua|pin\s+vao\s+cua|shipper|giao\s+hang)\b/i;
+const WIFI_CREDENTIAL_ASK_REGEX =
+    /\b(mat\s+khau|pass(?:word)?|pas|mk|ten\s+(?:wifi|wi[\s-]?fi|mang)|ssid|thong\s+tin|xin\s+lai|cho\s+(?:em\s+|minh\s+|toi\s+|tui\s+|anh\s+|chi\s+)?xin)\b/i;
+const EXPLICIT_TECH_REPAIR_REGEX =
+    /\b(goi\s+tho|sua\s+chua|bao\s+tri|sua\s+wifi|sua\s+mang|thay\s+(?:modem|router|cuc\s+wifi)|kiem\s+tra\s+(?:modem|router|day\s+mang))\b/i;
+const DOOR_HARDWARE_ISSUE_REGEX =
+    /\b(hu|hong|hu hong|bi hu|bi hong|bao hu|bao hong|su co|bi ket|bi loi|loi khoa|khong quet duoc|ko quet duoc|goi tho|sua|sua chua|bao tri|het pin|yeu pin)\b/i;
+const DOOR_ACCESS_CODE_OR_FORGOT_REGEX =
+    /\b(pass|passcode|password|mat khau|mat ma|ma pin|pin mo cua|pin vao cua|ma cua|ma mo cua|ma vao cua|ma so|mk|quen|mat the|mat khoa|mat chia|roi the|rot the|khong mang|ko mang|shipper|giao hang|nguoi than|nguoi nha|ban vao choi)\b/i;
+
+function normalizeDashes(str: string): string {
+    return (str || "").replace(/[\u2010-\u2015\u2212]/g, "-");
+}
+
+function isWifiOnlyQuery(text: string): { isWifiOnly: boolean; isWifiCredentialAsk: boolean } {
+    const rawLower = normalizeDashes((text || "").toLowerCase());
+    const rawNormText = removeVietnameseDiacritics(splitUnspacedWords(rawLower));
+
+    const hasWifiSignal =
+        WIFI_DIRECT_SIGNAL_REGEX.test(rawNormText) ||
+        WIFI_ABBR_SIGNAL_REGEX.test(rawNormText) ||
+        (WIFI_ACCENTED_NETWORK_REGEX.test(rawLower) && WIFI_NETWORK_CONTEXT_REGEX.test(rawNormText));
+    const hasExplicitDoorSignal = EXPLICIT_DOOR_ACCESS_SIGNAL_REGEX.test(rawNormText);
+
+    const isWifiOnly = hasWifiSignal && !hasExplicitDoorSignal;
+    const isWifiCredentialAsk =
+        isWifiOnly &&
+        WIFI_CREDENTIAL_ASK_REGEX.test(rawNormText) &&
+        !EXPLICIT_TECH_REPAIR_REGEX.test(rawNormText);
+
+    return { isWifiOnly, isWifiCredentialAsk };
+}
+
 /**
  * Kiểm tra tin nhắn có thuộc nhu cầu mở cửa / quên khóa, quên thẻ / xin cấp mã PIN (GATE_ACCESS) hay không.
  */
 export function isGateAccessIntent(text: string, normText?: string): boolean {
-    const rawNormText = removeVietnameseDiacritics(splitUnspacedWords((text || "").toLowerCase()));
-    const cleanNormText = normText ?? removeVietnameseDiacritics(splitUnspacedWords(normalizeTelexTypos(text || "")));
+    const rawLower = normalizeDashes((text || "").toLowerCase());
+    const rawNormText = removeVietnameseDiacritics(splitUnspacedWords(rawLower));
+    const cleanNormText = normText
+        ? normalizeDashes(normText)
+        : removeVietnameseDiacritics(splitUnspacedWords(normalizeTelexTypos(rawLower)));
 
-    const isWifiOnly =
-        /\b(wifi|wi-fi|internet)\b/i.test(rawNormText) &&
-        !/\b(cua|cong|phong|gara|sanh|the tu|chia khoa|khoa cua|khoa phong|passcode|ma pin)\b/i.test(rawNormText);
-    if (isWifiOnly) return false;
+    if (isWifiOnlyQuery(text).isWifiOnly) return false;
+
+    if (DOOR_HARDWARE_ISSUE_REGEX.test(rawNormText) && !DOOR_ACCESS_CODE_OR_FORGOT_REGEX.test(rawNormText)) {
+        return false;
+    }
 
     const candidates = cleanNormText && cleanNormText !== rawNormText ? [rawNormText, cleanNormText] : [rawNormText];
     return candidates.some(
@@ -226,9 +299,16 @@ export function extractIntentAndEntities(text: string, currentRoom?: string): In
         if (doorType === "ROOM") gateTarget = "ROOM";
         else if (doorType === "CUA_NHO") gateTarget = "SHIPPER";
 
+        const needsForgotCardConfirmation = shouldConfirmForgotCard(text, normText, doorType);
+
         // Tạo danh sách button tương ứng theo trạng thái hội thoại:
         let recommendedButtons: QuickReplyButton[];
-        if (doorType === "UNSPECIFIED") {
+        if (needsForgotCardConfirmation) {
+            recommendedButtons = [
+                { title: "Có", payload: "Có" },
+                { title: "Không", payload: "Không" },
+            ];
+        } else if (doorType === "UNSPECIFIED") {
             recommendedButtons = [
                 { title: "🚪 Cửa to", payload: "Cửa to" },
                 { title: "🚶 Cửa nhỏ", payload: "Cửa nhỏ" },
@@ -268,6 +348,7 @@ export function extractIntentAndEntities(text: string, currentRoom?: string): In
             gateTarget,
             doorType,
             direction,
+            needsForgotCardConfirmation,
         };
     }
 
@@ -292,8 +373,9 @@ export function extractIntentAndEntities(text: string, currentRoom?: string): In
 
     // 8. Phân loại Báo hỏng thiết bị (REPORT_ISSUE)
     const isIssue = /\b(hu|hong|hu hong|bi hu|bi hong|bao hu|su co|bao hong|khong lanh|bi ket|ro ri|chay nuoc|khong chay|mat dien|mat nuoc|goi tho|hong do|khong sang|tat|chay|khong len|hu den|hong den)\b/i.test(normText);
+    const { isWifiCredentialAsk } = isWifiOnlyQuery(text);
 
-    if (isIssue || deviceType) {
+    if ((isIssue || deviceType) && !(isWifiCredentialAsk && !deviceType)) {
         return {
             intent: "REPORT_ISSUE",
             roomNumber,

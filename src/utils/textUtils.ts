@@ -63,6 +63,10 @@ export function splitUnspacedWords(str: string): string {
         [/\btraphong\b/gi, "tra phong"],
         [/\bmatkhau\b/gi, "mat khau"],
         [/\bpasswifi\b/gi, "pass wifi"],
+        [/\bpasswi[\s\-\u2010-\u2015\u2212]?fi\b/gi, "pass wifi"],
+        [/\bmatkhauwifi\b/gi, "mat khau wifi"],
+        [/\bmkwifi\b/gi, "mk wifi"],
+        [/\btenwifi\b/gi, "ten wifi"],
         [/\bphongchay\b/gi, "phong chay"],
         [/\bchaynha\b/gi, "chay nha"],
         [/\btiendien\b/gi, "tien dien"],
@@ -79,6 +83,9 @@ export function splitUnspacedWords(str: string): string {
         [/\bmapin\b/gi, "ma pin"],
         [/\bmamocua\b/gi, "ma mo cua"],
         [/\bmacua\b/gi, "ma cua"],
+        [/\bpasscua\b/gi, "pass cua"],
+        [/\bmkcua\b/gi, "mk cua"],
+        [/\bmatkhaucua\b/gi, "mat khau cua"],
     ];
 
     for (const [pattern, replacement] of UNSPACED_RULES) {

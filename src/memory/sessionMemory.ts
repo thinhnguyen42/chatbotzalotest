@@ -13,7 +13,7 @@ export interface UserSession {
     tagCode?: string;
     address?: string;
     pendingGateAction?: {
-        step: "CHOOSE_DOOR" | "CHOOSE_DIRECTION";
+        step: "CONFIRM_FORGOT_CARD" | "CHOOSE_DOOR" | "CHOOSE_DIRECTION";
         doorType?: "CUA_TO" | "CUA_NHO" | "GARA" | "CUA_SANH" | "ROOM";
     };
     history: Message[];

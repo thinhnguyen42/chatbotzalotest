@@ -137,11 +137,28 @@ export async function generateReplyWithButtons(userText: string, userId: string 
     const intentResult = extractIntentAndEntities(userText, session.roomNumber);
 
     // Xử lý phím tắt số 1, 2, 3, 4 hoặc lựa chọn khi đang trong luồng chọn cửa/chiều:
+    let declinedForgotCard = false;
     if (session.pendingGateAction) {
         const trimmed = userText.trim();
         const normTrimmed = normText.trim();
+        const normNoPunct = normTrimmed.replace(/[?!.,]+$/g, "").trim();
 
-        if (session.pendingGateAction.step === "CHOOSE_DOOR") {
+        if (session.pendingGateAction.step === "CONFIRM_FORGOT_CARD") {
+            if (/^(?:\[?1\]?|(?:da\s+)?(?:co|dung(?:\s+roi)?|phai(?:\s+roi)?|vang|quen(?:\s+the)?(?:\s+roi)?|uh|u|um|uk|ok|yes)(?:\s+(?:a|nha|nhe))?)$/i.test(normNoPunct)) {
+                intentResult.intent = "GATE_ACCESS";
+                intentResult.doorType = "UNSPECIFIED";
+                intentResult.direction = "UNSPECIFIED";
+                intentResult.needsForgotCardConfirmation = false;
+                session.pendingGateAction = { step: "CHOOSE_DOOR" };
+            } else if (/^(?:\[?2\]?|(?:da\s+)?(?:khong(?:\s+phai|\s+quen)?|ko(?:\s+phai|\s+quen)?|k(?:\s+phai)?|kh|chua|no)(?:\s+(?:a|nha|nhe))?)$/i.test(normNoPunct)) {
+                session.pendingGateAction = undefined;
+                intentResult.intent = "GENERAL_FAQ";
+                intentResult.needsForgotCardConfirmation = false;
+                declinedForgotCard = true;
+            } else {
+                session.pendingGateAction = undefined;
+            }
+        } else if (session.pendingGateAction.step === "CHOOSE_DOOR") {
             if (/^(\[?1\]?|một|mot|chon 1|chọn 1|cua to|cong to|cong lon|cổng lớn|cổng to|cửa to)$/i.test(normTrimmed) || /^(\[?1\]?|cửa to|cổng lớn)$/i.test(trimmed)) {
                 intentResult.intent = "GATE_ACCESS";
                 intentResult.doorType = "CUA_TO";
@@ -291,11 +308,17 @@ export async function generateReplyWithButtons(userText: string, userId: string 
     let customButtons: QuickReplyButton[] | undefined;
     let skipTextReply = false;
 
+    if (declinedForgotCard) {
+        reply = "Dạ, anh/chị đang cần hỗ trợ gì về cửa ạ?";
+    }
+
     // 1. Kiểm tra các quy tắc đặc biệt (ví dụ: số phòng)
-    for (const rule of SPECIAL_RULES) {
-        if (rule.match(userText, normText) || rule.match(cleanText, normText)) {
-            reply = rule.reply;
-            break;
+    if (!reply) {
+        for (const rule of SPECIAL_RULES) {
+            if (rule.match(userText, normText) || rule.match(cleanText, normText)) {
+                reply = rule.reply;
+                break;
+            }
         }
     }
 
@@ -331,8 +354,17 @@ export async function generateReplyWithButtons(userText: string, userId: string 
             const direction = intentResult.direction || "UNSPECIFIED";
             const isSingleLockDoor = doorType === "ROOM" || doorType === "CUA_SANH";
 
+            // BƯỚC 0: Các câu hỏi chung về pass cửa / mã cửa -> Xác nhận xem khách có quên thẻ không
+            if (doorType === "UNSPECIFIED" && intentResult.needsForgotCardConfirmation) {
+                session.pendingGateAction = { step: "CONFIRM_FORGOT_CARD" };
+                reply = "Dạ, anh/chị quên thẻ mở cửa phải không ạ?";
+                customButtons = [
+                    { title: "Có", payload: "Có" },
+                    { title: "Không", payload: "Không" },
+                ];
+            }
             // BƯỚC 1: Người dùng yêu cầu pass chung chung -> Hiện 5 nút chọn cửa
-            if (doorType === "UNSPECIFIED") {
+            else if (doorType === "UNSPECIFIED") {
                 session.pendingGateAction = { step: "CHOOSE_DOOR" };
                 reply = `Dạ chào bạn${tenantName}! Quản gia AI có thể tạo mã PIN mở cửa tự động cho bạn ngay.\n\nBạn muốn lấy mã mở cửa cho khu vực nào ạ? Vui lòng bấm chọn bên dưới nhé:`;
                 customButtons = [
@@ -540,6 +572,8 @@ export async function generateReplyWithButtons(userText: string, userId: string 
                     userRoleCtx.role === "CO_RESIDENT" ||
                     userRoleCtx.role === "ADMIN";
                 customButtons = isRegisteredResident ? RESIDENT_GREETING_BUTTONS : GUEST_GREETING_BUTTONS;
+            } else if (topicResult.topicId === "wifi") {
+                session.pendingGateAction = undefined;
             }
         }
     }

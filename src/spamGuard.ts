@@ -92,7 +92,7 @@ export function isJunkText(text: string): boolean {
     // - Số phòng hợp lệ (ví dụ: 101, 1204, phòng 101, P.101)
     if (/^(phòng\s*|phong\s*|p\.?\s*)?\d{3,4}$/i.test(trimmed)) return false;
     // - Chứa các từ khóa thông dụng của nhà trọ / định danh cư dân
-    if (/\b(cccd|cmnd|căn cước|can cuoc|phòng|phong|pass|passcode|mật khẩu|mat khau|cửa|cua|wifi|nội quy|noi quy|sự cố|su co|hợp đồng|hop dong|tiền|cọc|stk|atm)\b/i.test(trimmed)) return false;
+    if (/\b(cccd|cmnd|căn cước|can cuoc|phòng|phong|pass|passcode|mật khẩu|mat khau|cửa|cua|wifi|wi-fi|nội quy|noi quy|sự cố|su co|hợp đồng|hop dong|tiền|cọc|stk|atm)\b/i.test(trimmed)) return false;
 
     // 1. Lặp ký tự liên tiếp quá nhiều (vd: "aaaaaaa", "hhhhhh", "hahahaha...")
     if (/(.)\1{4,}/i.test(trimmed)) return true;

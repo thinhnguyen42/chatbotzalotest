@@ -241,11 +241,16 @@
       ],
       "typo_variations": [
         "wifi",
+        "wi fi",
         "wjfi",
         "wifii",
         "wi-fi",
         "mat khau wifi",
+        "mat khau wi-fi",
+        "mk wifi",
         "pass wifi",
+        "pass wi-fi",
+        "passwifi",
         "ten wifi"
       ],
       "answer": "Dạ, thông tin kết nối Internet tại căn hộ của bạn đây ạ:\n- Tên Wifi (SSID): SunHavens\n- Mật khẩu (Password): 123456789"
